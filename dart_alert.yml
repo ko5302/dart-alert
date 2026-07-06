@@ -1,0 +1,40 @@
+name: DART Rights Offering Alert
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'    # 10분마다 실행 (GitHub 사정에 따라 몇 분 늦어질 수 있음)
+  workflow_dispatch:          # Actions 탭에서 수동으로도 실행 가능하게
+
+# 실행 결과(seen 목록, 갱신된 카카오 토큰)를 저장소에 다시 커밋하기 위한 권한
+permissions:
+  contents: write
+
+jobs:
+  check-disclosures:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 파이썬 설치
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 필요한 패키지 설치
+        run: pip install requests
+
+      - name: 공시 확인 및 카카오 알림 발송
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+        run: python dart_rights_offering_alert.py --once
+
+      - name: 변경된 데이터 파일 다시 저장소에 커밋
+        run: |
+          git config user.name "dart-alert-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/dart_rights_offering_seen_today.txt data/kakao_token.json || true
+          git diff --cached --quiet || git commit -m "[자동] 공시 이력/토큰 갱신"
+          git push
